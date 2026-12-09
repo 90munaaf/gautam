@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03090c">
+<meta name="kt-template" content="template-9 glass-wave v1">
+<title>Join our channel</title>
+
+<!-- ================= KT-CONFIG: the ONLY part the panel rewrites ================= -->
+<script type="application/json" id="kt-config">
+{
+  "CLIENT_ID": "gautam",
+  "PIXEL_ID": "1191297960123834",
+  "BACKUP_LINK": "https://t.me/+BQ6bI6w2Lb9lMTk1",
+  "HELPER_URL": "https://app.kapitrack.site",
+
+  "CHANNEL_NAME": "𝙂𝙖𝙪𝙩𝙖𝙢 𝙎𝙞𝙧",
+  "CHANNEL_TAGLINE": "OFFICIAL",
+  "CENTER_IMAGE_URL": "new.jpg",
+  "AVATAR_IMAGE_URL": "avatar.jpg",
+  "JOIN_BUTTON_TEXT": "Join Free Telegram",
+  "JOIN_BUTTON_WORKING_TEXT": "Opening Telegram...",
+  "DISCLAIMER_TEXT": "Disclaimer: No promises are made. Please make your own decisions.",
+  "FOOTER_TEXT": "Made by",
+  "FOOTER_LINK_TEXT": "Kapi-Track",
+  "FOOTER_LINK_URL": "https://t.me/+bnbzc3Kn0x44ZTc1",
+  "PAGE_TITLE": "Join our channel",
+
+  "REQUEST_TIMEOUT_MS": 4000,
+  "FBP_WAIT_MS": 3000,
+  "CLICK_WAIT_MS": 5000,
+  "AUTO_REDIRECT": false,
+  "AUTO_REDIRECT_DELAY_MS": 2000
+}
+</script>
+<!-- ================= END KT-CONFIG ================= -->
+
+<!-- KT-TRACKING:BEGIN -->
+<!-- Tracking (same logic as the panel's join.js). Runs right here, so the pixel starts before anything else. -->
+<script>
+var KT = (function () {
+  "use strict";
+  var CONFIG = {};
+  try { CONFIG = JSON.parse(document.getElementById("kt-config").textContent); } catch (e) {}
+
+  var API = "https://app.kapitrack.site";
+  var options = { serverUrl: API, trackTimeoutMs: 4000, fbpWaitMs: 3000, joinWaitMs: 0, pixelId: "" };
+  function setOptions(o) {
+    if (!o) return;
+    var n = function (v, lo, hi) { return typeof v === "number" && v >= lo && v <= hi ? v : null; };
+    if (typeof o.serverUrl === "string" && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o.serverUrl)) options.serverUrl = o.serverUrl;
+    var a = n(o.trackTimeoutMs, 500, 30000); if (a !== null) options.trackTimeoutMs = a;
+    var b = n(o.fbpWaitMs, 0, 10000); if (b !== null) options.fbpWaitMs = b;
+    var c = n(o.joinWaitMs, 0, 30000); if (c !== null) options.joinWaitMs = c;
+    if (typeof o.pixelId === "string" && /^\d{5,20}$/.test(o.pixelId.trim())) options.pixelId = o.pixelId.trim();
+  }
+  var AD_PARAMS = ["fbclid", "utm_source", "ad_id", "ad_name", "placement"];
+  var state = { slug: "", vid: null, timeoutMs: 5000, fbp: null, joining: false, pxStarted: false, pxLoaded: "", pxReported: false, check: "" };
+
+  function checkTag() {
+    try {
+      var v = new URLSearchParams(window.location.search).get("kt_check") || "";
+      return /^[a-f0-9]{32}$/.test(v) ? v : "";
+    } catch (e) { return ""; }
+  }
+  function getSlug(defaultSlug) {
+    var u = new URL(window.location.href);
+    var ok = function (x) { return /^[a-z0-9_-]{1,32}$/.test(x); };
+    var s = (u.searchParams.get("c") || "").toLowerCase();
+    if (!s && defaultSlug && ok(String(defaultSlug).toLowerCase())) return String(defaultSlug).toLowerCase();
+    if (!s) {
+      var seg = u.pathname.split("/").filter(Boolean);
+      s = ((seg[0] === "j" ? seg[1] : seg[0]) || "").toLowerCase();
+    }
+    return /^[a-z0-9_-]{1,32}$/.test(s) ? s : "";
+  }
+  function readCookie(name) {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function adParams() {
+    var q = new URLSearchParams(window.location.search), o = {};
+    for (var i = 0; i < AD_PARAMS.length; i++) { var k = AD_PARAMS[i], v = q.get(k); if (v) o[k] = v.slice(0, 200); }
+    return o;
+  }
+  function firstSeenAgoMs(slug, fbclid) {
+    try {
+      var key = "kt_seen_" + slug + "_" + fbclid, now = Date.now(), prev = Number(localStorage.getItem(key));
+      if (prev > 0) return Math.max(0, now - prev);
+      localStorage.setItem(key, String(now));
+    } catch (e) {}
+    return 0;
+  }
+  function pageUrl() { return window.location.href.split("#")[0]; }
+  function assign(t, s) { for (var k in s) if (Object.prototype.hasOwnProperty.call(s, k)) t[k] = s[k]; return t; }
+
+  function sendPixelBeacon() {
+    if ((!state.vid && !state.check) || !state.pxLoaded || state.pxReported) return;
+    state.pxReported = true;
+    var msg = state.check
+      ? { e: "px_ok", px: String(state.pxLoaded), kt_check: state.check }
+      : { vid: state.vid, e: "px_ok", px: String(state.pxLoaded) };
+    try { navigator.sendBeacon(options.serverUrl + "/api/event", new Blob([JSON.stringify(msg)], { type: "text/plain" })); } catch (e) {}
+  }
+  function reportPixel(pixelId) { state.pxLoaded = String(pixelId); sendPixelBeacon(); }
+
+  function loadPixel(pixelId) {
+    if (state.pxStarted) return;
+    state.pxStarted = true;
+    if (!window.fbq) {
+      (function (f, b, e, v, n, t, s) {
+        if (f.fbq) return;
+        n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+        if (!f._fbq) f._fbq = n;
+        n.push = n; n.loaded = true; n.version = "2.0"; n.queue = [];
+        t = b.createElement(e); t.async = true; t.src = v; t.onload = function () { reportPixel(pixelId); };
+        s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+      })(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
+    }
+    window.fbq("init", pixelId);
+    window.fbq("track", "PageView");
+    var tries = 0;
+    var t = setInterval(function () {
+      var v = readCookie("_fbp");
+      if (v) { state.fbp = v; clearInterval(t); } else if (++tries > Math.ceil(options.fbpWaitMs / 200)) clearInterval(t);
+    }, 200);
+  }
+
+  function post(path, body, timeoutMs) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, timeoutMs);
+    return fetch(options.serverUrl + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { ok: r.ok, json: j }; }); })
+      .catch(function () { return { ok: false, json: null }; })
+      .then(function (x) { clearTimeout(timer); return x; });
+  }
+
+  function initPage(defaultSlug, opts) {
+    setOptions(opts);
+    state.slug = getSlug(defaultSlug);
+    if (!state.slug) return Promise.resolve(state);
+    state.check = checkTag();
+    if (options.pixelId) loadPixel(options.pixelId);
+    var p = adParams();
+    return post("/api/track", assign(assign({ slug: state.slug }, p), {
+      px: options.pixelId || undefined, event_source_url: pageUrl(),
+      kt_check: state.check || undefined,
+      seen_ago_ms: p.fbclid ? firstSeenAgoMs(state.slug, p.fbclid) : 0,
+      fbp: readCookie("_fbp") || undefined
+    }), options.trackTimeoutMs).then(function (res) {
+      if (res.ok && res.json && res.json.ok) {
+        state.vid = res.json.vid || null;
+        state.timeoutMs = options.joinWaitMs || (res.json.join_timeout_s || 5) * 1000;
+        if (!options.pixelId && res.json.pixel_id) loadPixel(res.json.pixel_id);
+        sendPixelBeacon();
+      }
+      return state;
+    });
+  }
+
+  function openTelegram(backupLink, replace) {
+    if (state.joining) return Promise.resolve({ redirected: false });
+    state.joining = true;
+    var p = adParams();
+    return post("/api/join", assign(assign({ slug: state.slug, vid: state.vid || undefined }, p), {
+      event_source_url: pageUrl(),
+      kt_check: state.check || undefined,
+      seen_ago_ms: p.fbclid ? firstSeenAgoMs(state.slug, p.fbclid) : 0,
+      fbp: state.fbp || readCookie("_fbp") || undefined
+    }), state.timeoutMs).then(function (res) {
+      var link = res.ok && res.json && res.json.ok && res.json.link ? res.json.link : null;
+      if (link && state.vid) {
+        try { navigator.sendBeacon(options.serverUrl + "/api/event", new Blob([JSON.stringify({ vid: state.vid, e: "tg_open" })], { type: "text/plain" })); } catch (e) {}
+      }
+      var target = link || backupLink || "";
+      if (target) { if (replace) window.location.replace(target); else window.location.assign(target); } else state.joining = false;
+      return { tracked: !!(res.json && res.json.tracked), redirected: !!target };
+    });
+  }
+
+  // Start now: pixel + page-open call.
+  var ready = initPage(CONFIG.CLIENT_ID, {
+    serverUrl: CONFIG.HELPER_URL,
+    pixelId: CONFIG.PIXEL_ID,
+    trackTimeoutMs: CONFIG.REQUEST_TIMEOUT_MS,
+    fbpWaitMs: CONFIG.FBP_WAIT_MS,
+    joinWaitMs: CONFIG.CLICK_WAIT_MS
+  });
+
+  return { CONFIG: CONFIG, ready: ready, openTelegram: openTelegram, getState: function () { return state; } };
+})();
+</script>
+<!-- KT-TRACKING:END -->
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;border:0 solid}
+html{line-height:1.5;-webkit-text-size-adjust:100%}
+:root{
+  --bg:#03090c; --fg:#f2fbf9; --teal:#19e6c1; --teal-2:#0fb89c; --teal-deep:#0a6f63;
+  --muted:#b7c4c2; --edge:rgba(25,230,193,.55);
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:"Montserrat","Inter",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;background:transparent;cursor:pointer}
+button,a{-webkit-tap-highlight-color:transparent}
+a{color:inherit;text-decoration:none}
+img,svg{display:block}
+
+#root{position:relative;display:flex;min-height:100vh;min-height:100dvh;align-items:center;justify-content:center;overflow:hidden;padding:max(28px,env(safe-area-inset-top)) 20px max(56px,env(safe-area-inset-bottom));
+  background:
+   radial-gradient(70% 45% at 50% 50%, rgba(15,184,156,.14), transparent 70%),
+   radial-gradient(90% 40% at 50% 0%, rgba(25,230,193,.10), transparent 70%),
+   var(--bg)}
+#wave{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* glowing rotating arcs behind card */
+.arc{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none;
+  border:2px solid transparent;border-top-color:var(--teal);border-right-color:rgba(25,230,193,.15);
+  filter:drop-shadow(0 0 10px rgba(25,230,193,.8));opacity:.75}
+.arc-a{width:min(118vw,520px);height:min(118vw,520px);margin:calc(min(118vw,520px)/-2) 0 0 calc(min(118vw,520px)/-2);animation:spin 14s linear infinite}
+.arc-b{width:min(100vw,440px);height:min(100vw,440px);margin:calc(min(100vw,440px)/-2) 0 0 calc(min(100vw,440px)/-2);animation:spin 22s linear infinite reverse;opacity:.4;border-top-color:transparent;border-bottom-color:var(--teal)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.box{position:relative;width:100%;max-width:372px;perspective:900px;z-index:2}
+.card{position:relative;width:100%;padding:34px 20px 26px;border-radius:28px;text-align:center;
+  background:linear-gradient(160deg,rgba(25,230,193,.16),rgba(6,22,24,.72) 45%,rgba(4,14,16,.82));
+  border:1px solid var(--edge);
+  box-shadow:0 0 0 1px rgba(25,230,193,.08) inset,0 30px 60px -20px rgba(0,0,0,.8),0 0 40px -6px rgba(25,230,193,.35);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  transform-style:preserve-3d;transition:transform .25s ease-out;will-change:transform;
+  animation:enter-up .8s cubic-bezier(.2,.8,.2,1) both,card-float 6s ease-in-out .9s infinite}
+.card::after{content:"";position:absolute;left:12%;right:12%;bottom:-1px;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,var(--teal),transparent);box-shadow:0 0 14px var(--teal);animation:edge 3s ease-in-out infinite}
+@keyframes edge{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes card-float{0%,100%{translate:0 0}50%{translate:0 -6px}}
+@keyframes enter-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+
+.avatar-ring{position:relative;width:128px;height:128px;margin:0 auto 22px;border-radius:50%;padding:5px;
+  background:conic-gradient(from 0deg,var(--teal),#063c36 30%,var(--teal) 55%,#0a5a50 80%,var(--teal));
+  box-shadow:0 0 34px rgba(25,230,193,.55);animation:ring-spin 6s linear infinite, enter-up .8s ease .15s backwards}
+.avatar-ring::before{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid var(--teal);opacity:0;animation:ping 2.6s ease-out infinite}
+.avatar-ring::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid var(--teal);opacity:0;animation:ping 2.6s ease-out 1.3s infinite}
+@keyframes ping{0%{transform:scale(.88);opacity:.7}100%{transform:scale(1.25);opacity:0}}
+@keyframes ring-spin{to{filter:hue-rotate(0deg);transform:none}}
+.avatar-in{width:100%;height:100%;border-radius:50%;overflow:hidden;background:#000;padding:3px}
+.avatar-in img{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#d9d9d9}
+
+h1{font-size:clamp(26px,8.2vw,32px);font-weight:800;letter-spacing:.02em;line-height:1.15;text-transform:uppercase;overflow-wrap:anywhere;
+  background:linear-gradient(90deg,#fff 0%,#9ffbe9 50%,#fff 100%);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 0 30px rgba(25,230,193,.25);animation:enter-up .8s ease .25s backwards,shimmer 4s linear 1s infinite}
+@keyframes shimmer{to{background-position:-200% center}}
+
+.tagline{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;animation:enter-up .8s ease .35s backwards}
+.tagline span{font-size:11px;font-weight:600;letter-spacing:.28em;color:#cfe0de;white-space:nowrap}
+.tagline i{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--teal));box-shadow:0 0 8px var(--teal)}
+.tagline i:last-child{background:linear-gradient(270deg,transparent,var(--teal))}
+
+.join-btn{position:relative;overflow:hidden;display:grid;grid-template-columns:auto 1px 1fr;align-items:center;gap:14px;width:100%;margin-top:28px;padding:17px 22px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(25,230,193,.95),var(--teal-2) 55%,#0a8f7b);
+  border:1px solid rgba(180,255,240,.5);color:#031311;font-weight:800;font-size:18px;letter-spacing:.01em;
+  box-shadow:0 14px 40px -8px rgba(25,230,193,.65),0 1px 0 rgba(255,255,255,.5) inset;
+  transition:transform .15s ease,filter .15s;animation:enter-up .8s ease .45s backwards,btn-pulse 1.8s ease-in-out 1.4s infinite}
+.join-btn:active{transform:scale(.95);filter:brightness(1.1)}
+.join-btn:disabled{animation:none;opacity:.85}
+.join-btn::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent);transform:skewX(-20deg);animation:shine 2.4s ease-in-out 1.2s infinite}
+.join-btn .ico{width:32px;height:32px;animation:fly 2.4s ease-in-out infinite}
+.join-btn .div{width:1px;height:28px;background:rgba(3,19,17,.35)}
+.join-btn .lbl{position:relative;z-index:1;text-align:center;padding-right:30px;white-space:nowrap}
+.join-btn .rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.65);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+@keyframes btn-pulse{0%,100%{transform:scale(1);box-shadow:0 14px 40px -8px rgba(25,230,193,.55)}50%{transform:scale(1.035);box-shadow:0 14px 56px -2px rgba(25,230,193,.95)}}
+@keyframes shine{0%{left:-60%}55%,100%{left:130%}}
+@keyframes fly{0%,60%,100%{transform:translate(0,0) rotate(0)}75%{transform:translate(5px,-5px) rotate(-8deg)}88%{transform:translate(-2px,2px)}}
+
+.hint{margin-top:14px;font-size:12px;color:#8fe8d8;letter-spacing:.08em;animation:enter-up .8s ease .6s backwards,blink 1.8s ease-in-out 1.5s infinite}
+@keyframes blink{50%{opacity:.45}}
+
+.foot{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:9px;width:max-content;max-width:100%;margin:22px auto 0;padding:9px 18px 9px 11px;border-radius:999px;font-size:14px;color:var(--muted);
+  border:1px solid rgba(25,230,193,.55);background:rgba(6,22,24,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:0 0 18px -4px rgba(25,230,193,.45),0 1px 0 rgba(255,255,255,.06) inset;animation:enter-up .8s ease .7s backwards}
+.foot::after{content:"";position:absolute;top:0;left:-60%;width:35%;height:100%;background:linear-gradient(100deg,transparent,rgba(25,230,193,.35),transparent);transform:skewX(-20deg);animation:shine 6s ease-in-out 2s infinite}
+.foot-img{width:24px;height:24px;border-radius:50%;object-fit:cover;flex:none;border:1px solid rgba(25,230,193,.6);box-shadow:0 0 10px rgba(25,230,193,.5)}
+.foot span,.foot a,.foot b{position:relative;z-index:1;white-space:nowrap}
+.foot a,.foot b{font-weight:700;color:var(--teal);text-shadow:0 0 14px rgba(25,230,193,.6)}
+
+.disc{position:absolute;left:0;right:0;bottom:0;margin:0 auto;width:100%;max-width:384px;padding:0 24px max(16px,env(safe-area-inset-bottom));text-align:center;font-size:10.5px;line-height:1.4;color:rgba(183,196,194,.65);z-index:2;animation:enter-up .8s ease .9s backwards}
+@media (max-height:700px){.disc{position:relative;padding-top:18px}#root{flex-direction:column}}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<main id="root">
+  <canvas id="wave" aria-hidden="true"></canvas>
+  <span class="arc arc-a" aria-hidden="true"></span>
+  <span class="arc arc-b" aria-hidden="true"></span>
+</main>
+
+<script>
+/* ---------- animated dotted-wave background (touch reactive) ---------- */
+(function(){
+  var cv=document.getElementById("wave"),cx=cv.getContext("2d"),W=0,H=0,dpr=1,t=0,raf=0;
+  var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var touch={x:-999,y:-999,p:0};
+  var motes=[];
+  function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    motes=[];for(var i=0;i<12;i++)motes.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.5,v:Math.random()*.35+.12,ph:Math.random()*6});}
+  function band(flip,t){
+    var C=Math.round(W/18),R=7,bandH=H*.2,off=flip?H*.12:0;
+    for(var r=0;r<R;r++){
+      var k=r/(R-1),gap=bandH/R*(.7+k*.6);
+      for(var c=0;c<=C;c++){
+        var x=c/C*W,
+            wave=Math.sin(x*.0055+t*.5+r*.35)*34*(.4+k)+Math.sin(x*.0025-t*.3)*30*k,
+            y=flip?H-off-r*gap-wave*.6:r*gap+wave*.6+8;
+        var dx=x-touch.x,dy=y-touch.y,d=Math.sqrt(dx*dx+dy*dy),push=0;
+        if(touch.p>0&&d<120){push=(1-d/120)*touch.p;y-=dy/(d||1)*push*20;x+=dx/(d||1)*push*20;}
+        var a=(.12+.38*(1-k))*(.75+.25*Math.sin(x*.01+t+r)),
+            s=.5+(1-k)*1.1+push*2;
+        cx.fillStyle="rgba(25,230,193,"+Math.min(1,a+push*.5).toFixed(3)+")";
+        cx.beginPath();cx.arc(x,y,s,0,6.283);cx.fill();
+      }
+    }
+  }
+  function frame(){
+    t+=.016;cx.clearRect(0,0,W,H);
+    band(false,t);band(true,t+2);
+    for(var i=0;i<motes.length;i++){var m=motes[i];m.y-=m.v;m.x+=Math.sin(t+m.ph)*.25;if(m.y<-4){m.y=H+4;m.x=Math.random()*W;}
+      cx.fillStyle="rgba(150,255,235,"+(.25+.35*Math.sin(t*2+m.ph)).toFixed(2)+")";cx.beginPath();cx.arc(m.x,m.y,m.r,0,6.283);cx.fill();}
+    touch.p*=.94;
+    raf=requestAnimationFrame(frame);
+  }
+  function move(e){var p=e.touches?e.touches[0]:e;touch.x=p.clientX;touch.y=p.clientY;touch.p=1;}
+  addEventListener("touchstart",move,{passive:true});addEventListener("touchmove",move,{passive:true});
+  addEventListener("resize",function(){size();if(reduce)frame();});
+  document.addEventListener("visibilitychange",function(){if(document.hidden)cancelAnimationFrame(raf);else if(!reduce)frame();});
+  size();if(reduce){t=1;frame();cancelAnimationFrame(raf);}else frame();
+})();
+</script>
+
+<!-- Page builder: same logic as the original (reads KT.CONFIG, KT.openTelegram) -->
+<script>
+(function () {
+  "use strict";
+  var CONFIG = KT.CONFIG;
+  var has = function (v) { return typeof v === "string" && v.trim() !== ""; };
+  var el = function (tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  var add = function (parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; };
+
+  // grey silhouette placeholder, used when the avatar image is missing
+  var SIL = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e6e6e6"/><ellipse cx="50" cy="38" rx="14" ry="17" fill="#8a8a8a"/><path d="M18 100c0-22 14-34 32-34s32 12 32 34z" fill="#8a8a8a"/></svg>');
+  var pic = function (src, alt) {
+    var i = el("img"); i.alt = alt || ""; i.decoding = "async";
+    i.onerror = function () { i.onerror = null; i.src = SIL; };
+    i.src = src || SIL;
+    return i;
+  };
+  var footLink = function () {
+    if (!has(CONFIG.FOOTER_LINK_TEXT)) return null;
+    if (!has(CONFIG.FOOTER_LINK_URL)) return el("b", "", CONFIG.FOOTER_LINK_TEXT);
+    var a = el("a", "", CONFIG.FOOTER_LINK_TEXT);
+    a.href = CONFIG.FOOTER_LINK_URL; a.target = "_blank"; a.rel = "noopener noreferrer";
+    return a;
+  };
+
+  if (has(CONFIG.PAGE_TITLE)) document.title = CONFIG.PAGE_TITLE;
+  if (has(CONFIG.AVATAR_IMAGE_URL)) {
+    var link = el("link"); link.rel = "icon"; link.href = CONFIG.AVATAR_IMAGE_URL; document.head.appendChild(link);
+  }
+
+  var timer = null, btn = null;
+  var setWorking = function (on) {
+    btn.disabled = on;
+    btn.setAttribute("aria-busy", on ? "true" : "false");
+    btn.querySelector(".lbl").textContent = on && has(CONFIG.JOIN_BUTTON_WORKING_TEXT) ? CONFIG.JOIN_BUTTON_WORKING_TEXT : CONFIG.JOIN_BUTTON_TEXT;
+  };
+  var startJoin = function (auto) {
+    if (timer) { clearTimeout(timer); timer = null; }
+    setWorking(true);
+    (auto ? KT.ready : Promise.resolve())
+      .then(function () { return KT.openTelegram(CONFIG.BACKUP_LINK, auto ? true : undefined); })
+      .then(function (r) { if (!r || !r.redirected) setWorking(false); });
+  };
+
+  var PLANE = '<svg class="ico" viewBox="0 0 24 24" fill="#031311" aria-hidden="true"><path d="M21.9 3.4 2.6 10.8c-.9.35-.88 1.6.03 1.9l4.6 1.5 1.8 5.5c.25.75 1.2.95 1.75.4l2.6-2.5 4.7 3.45c.7.5 1.7.12 1.9-.73L23.5 4.6c.2-.95-.75-1.55-1.6-1.2ZM9 13.4l9.4-6-7.1 7.4-.3 3.3L9 13.4Z"/></svg>';
+  var makeBtn = function () {
+    btn = el("button", "join-btn");
+    btn.type = "button";
+    btn.innerHTML = PLANE + '<span class="div"></span><span class="lbl"></span>';
+    btn.querySelector(".lbl").textContent = CONFIG.JOIN_BUTTON_TEXT;
+    btn.addEventListener("pointerdown", function (e) {
+      var r = btn.getBoundingClientRect(), d = Math.max(r.width, r.height) / 3;
+      var s = el("span", "rip");
+      s.style.cssText = "width:" + d + "px;height:" + d + "px;left:" + (e.clientX - r.left - d / 2) + "px;top:" + (e.clientY - r.top - d / 2) + "px";
+      btn.appendChild(s); setTimeout(function () { s.remove(); }, 650);
+    });
+    btn.addEventListener("click", function () {
+      try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) {}
+      startJoin(false);
+    });
+    return btn;
+  };
+
+  var root = document.getElementById("root");
+  var box = el("section", "box");
+  var card = el("div", "card");
+
+  var ring = el("div", "avatar-ring");
+  add(card, add(ring, add(el("div", "avatar-in"), pic(CONFIG.CENTER_IMAGE_URL, CONFIG.CHANNEL_NAME))));
+  if (has(CONFIG.CHANNEL_NAME)) add(card, el("h1", "", CONFIG.CHANNEL_NAME));
+  if (has(CONFIG.CHANNEL_TAGLINE)) add(card, add(el("div", "tagline"), el("i"), el("span", "", CONFIG.CHANNEL_TAGLINE), el("i")));
+  add(card, makeBtn());
+  add(card, el("p", "hint", ""));
+  add(box, card);
+
+  if (has(CONFIG.FOOTER_TEXT) || has(CONFIG.FOOTER_LINK_TEXT)) {
+    var fi = null;
+    if (has(CONFIG.AVATAR_IMAGE_URL)) {
+      fi = el("img", "foot-img"); fi.alt = ""; fi.decoding = "async";
+      fi.onerror = function () { fi.remove(); };
+      fi.src = CONFIG.AVATAR_IMAGE_URL;
+    }
+    add(box, add(el("footer", "foot"), fi,
+      has(CONFIG.FOOTER_TEXT) ? el("span", "", CONFIG.FOOTER_TEXT) : null,
+      footLink()));
+  }
+  add(root, box);
+  if (has(CONFIG.DISCLAIMER_TEXT)) add(root, el("p", "disc", CONFIG.DISCLAIMER_TEXT));
+
+  /* 3D tilt on touch / gyroscope for a lively feel on phones */
+  var tilt = function (rx, ry) { card.style.transform = "rotateX(" + rx.toFixed(1) + "deg) rotateY(" + ry.toFixed(1) + "deg)"; };
+  var fromTouch = function (e) {
+    var p = e.touches ? e.touches[0] : e, r = card.getBoundingClientRect();
+    var x = (p.clientX - r.left) / r.width - .5, y = (p.clientY - r.top) / r.height - .5;
+    tilt(-y * 10, x * 10);
+  };
+  window.addEventListener("touchstart", fromTouch, { passive: true });
+  window.addEventListener("touchmove", fromTouch, { passive: true });
+  window.addEventListener("touchend", function () { tilt(0, 0); }, { passive: true });
+  window.addEventListener("deviceorientation", function (e) {
+    if (e.gamma == null || e.beta == null) return;
+    var g = Math.max(-25, Math.min(25, e.gamma)) / 25, b = Math.max(-25, Math.min(25, e.beta - 45)) / 25;
+    tilt(-b * 6, g * 8);
+  }, { passive: true });
+
+  if (CONFIG.AUTO_REDIRECT === true) {
+    var d = CONFIG.AUTO_REDIRECT_DELAY_MS;
+    if (typeof d !== "number" || d < 0 || d > 10000) d = 1000;
+    timer = setTimeout(function () { startJoin(true); }, d);
+  }
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"749b38b7cfde4f8ea714053d27e9b397","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
